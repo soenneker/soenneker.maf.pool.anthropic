@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Anthropic;
@@ -39,15 +40,21 @@ public static class MafPoolAnthropicExtension
             RequestsPerMinute = rpm,
             RequestsPerDay = rpd,
             TokensPerDay = tokensPerDay,
-            AgentFactory = (opts, _) =>
-            {
-                var client = new AnthropicClient { ApiKey = opts.ApiKey! };
-                AIAgent agent = client.AsAIAgent(model: opts.ModelId!, name: opts.ModelId, instructions: instructions ?? "You are a helpful assistant.");
-                return new ValueTask<AIAgent>(agent);
-            }
+            AgentFactory = instructions is null ? static (opts, _) => CreateAgent(opts, "You are a helpful assistant.") : WithInstructions(instructions)
         };
 
         return pool.Add(poolId, key, options, cancellationToken);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static Func<MafOptions, CancellationToken, ValueTask<AIAgent>> WithInstructions(string instructions) =>
+        (options, _) => CreateAgent(options, instructions);
+
+    private static ValueTask<AIAgent> CreateAgent(MafOptions opts, string instructions)
+    {
+        var client = new AnthropicClient { ApiKey = opts.ApiKey! };
+        AIAgent agent = client.AsAIAgent(model: opts.ModelId!, name: opts.ModelId, instructions: instructions);
+        return new ValueTask<AIAgent>(agent);
     }
 
     /// <summary>
